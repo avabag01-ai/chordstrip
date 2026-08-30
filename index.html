@@ -1,0 +1,591 @@
+<title>ChordStrip</title>
+<meta name="description" content="유튜브 링크 하나면 코드 악보가 나옵니다. 반주를 파트별로 끄고, 그 자리를 직접 치세요.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+
+<style>
+/* ── 색과 글씨 ────────────────────────────────────────────────────────
+   앱에서 그대로 가져왔다. 홈페이지가 앱과 다른 얼굴이면, 받아서 열었을
+   때 "내가 본 그것" 이 아니게 된다. 낡은 종이 · 붉은 도장 · 손글씨. */
+:root {
+  --paper:      #efe7d9;
+  --paper-hi:   #f7f1e6;
+  --paper-lo:   #e3d9c6;
+  --rule:       #cdc0a8;
+  --ink:        #1b1613;
+  --ink-soft:   #6c6153;
+  --ink-faint:  #9a8f7e;
+  --stamp:      #b03a29;
+  --stamp-soft: #d9a99f;
+  --verdigris:  #2f6b5e;
+  --shade:      rgba(27, 22, 19, .07);
+
+  --hand:      "Gaegu", "Caveat", cursive;
+  --hand-thin: "Nanum Pen Script", cursive;
+  --body:      "Noto Sans KR", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* 어두운 쪽은 종이를 뒤집는 게 아니라 불을 끈 연습실이다. 종이는 그대로
+   있고 스탠드 불빛만 남는다 -- 색을 반전하면 낡은 종이가 사라진다. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper:      #191512;
+    --paper-hi:   #221c17;
+    --paper-lo:   #12100e;
+    --rule:       #3a3128;
+    --ink:        #ece3d4;
+    --ink-soft:   #a99c88;
+    --ink-faint:  #6d6355;
+    --stamp:      #e06a55;
+    --stamp-soft: #7d4034;
+    --verdigris:  #6fbca9;
+    --shade:      rgba(0, 0, 0, .3);
+  }
+}
+:root[data-theme="dark"] {
+  --paper:      #191512;
+  --paper-hi:   #221c17;
+  --paper-lo:   #12100e;
+  --rule:       #3a3128;
+  --ink:        #ece3d4;
+  --ink-soft:   #a99c88;
+  --ink-faint:  #6d6355;
+  --stamp:      #e06a55;
+  --stamp-soft: #7d4034;
+  --verdigris:  #6fbca9;
+  --shade:      rgba(0, 0, 0, .3);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 16px;
+  line-height: 1.75;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 줄 친 공책. 배경이 아니라 이 앱이 사는 곳이다. */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom, transparent 0 57px, var(--rule) 57px 58px);
+  opacity: .35;
+}
+
+.wrap { max-width: 860px; margin: 0 auto; padding: 0 24px; }
+
+h1, h2, h3 { font-family: var(--hand); font-weight: 700; text-wrap: balance;
+             line-height: 1.25; margin: 0; }
+
+a { color: var(--stamp); text-underline-offset: 3px; }
+a:focus-visible, button:focus-visible {
+  outline: 2px solid var(--stamp); outline-offset: 3px; border-radius: 2px; }
+
+/* ── 머리 ─────────────────────────────────────────────────────────── */
+header { padding: 84px 0 40px; }
+
+.eyebrow {
+  font-family: var(--hand-thin); font-size: 21px; color: var(--stamp);
+  letter-spacing: .04em; margin: 0 0 4px;
+}
+h1 { font-size: clamp(46px, 9vw, 82px); letter-spacing: -.01em; }
+.lede {
+  font-size: clamp(18px, 2.4vw, 21px); color: var(--ink-soft);
+  max-width: 30ch; margin: 18px 0 0;
+}
+.lede b { color: var(--ink); font-weight: 500; }
+
+/* ── 들어오자마자 보는 것 ─────────────────────────────────────────────
+   처음 온 사람의 첫 물음은 "이게 뭐지" 다. 문장으로 답하면 읽어야 하고,
+   읽어야 하는 것은 대개 안 읽는다. 주소 한 줄이 악보가 되는 장면을
+   눈앞에서 한 번 시킨다 -- 그러면 설명이 필요 없다. */
+.demo {
+  margin: 40px 0 0; padding: 20px;
+  background: var(--paper-hi); border: 1px solid var(--rule); border-radius: 3px;
+  box-shadow: 0 1px 0 var(--shade);
+}
+.demo-lab { display: block; font-family: var(--hand-thin); font-size: 20px;
+            color: var(--stamp); margin-bottom: 9px; }
+.demo-row { display: flex; gap: 9px; flex-wrap: wrap; }
+.demo-in {
+  flex: 1; min-width: 190px; padding: 9px 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px;
+  background: var(--paper); color: var(--ink-soft);
+  border: 1px solid var(--rule); border-radius: 2px;
+}
+.demo-note { font-family: var(--hand-thin); font-size: 19px; color: var(--ink-faint); }
+.meter { height: 7px; background: var(--paper-lo); border-radius: 4px;
+         overflow: hidden; margin: 4px 0 9px; border: 1px solid var(--rule); }
+.meter i { display: block; height: 100%; width: 0; background: var(--stamp);
+           transition: width .35s linear; }
+
+/* ── 악보 ─────────────────────────────────────────────────────────────
+   이 페이지의 주장이다. 앱이 무엇인지 설명하는 대신, 앱을 여기서 켠다. */
+.strip {
+  margin: 22px 0 0;
+  background: var(--paper-hi);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  box-shadow: 0 1px 0 var(--shade), 0 12px 28px -18px var(--shade);
+  overflow: hidden;
+}
+.strip-top {
+  display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+  padding: 12px 16px; border-bottom: 1px solid var(--rule);
+  background: var(--paper-lo);
+}
+.strip-song { font-family: var(--hand); font-size: 20px; flex: 1; min-width: 0;
+              overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.strip-key { font-family: var(--hand-thin); font-size: 19px; color: var(--stamp); }
+
+.bars {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  position: relative;
+}
+.bar {
+  position: relative; min-height: 82px;
+  padding: 12px 8px 8px;
+  border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
+  text-align: center;
+}
+.bar:nth-child(4n) { border-right: 0; }
+.bars .bar:nth-last-child(-n+4) { border-bottom: 0; }
+
+.chord {
+  font-family: var(--hand); font-size: 30px; font-weight: 700;
+  color: var(--ink); line-height: 1;
+  display: inline-block;
+}
+/* 사람이 쓴 것처럼. 자마다 조금씩 기울고 조금씩 크다 -- 똑같으면 인쇄다. */
+.bar:nth-child(3n)   .chord { transform: rotate(-1.4deg) translateY(1px); }
+.bar:nth-child(4n+1) .chord { transform: rotate(1.1deg); font-size: 31px; }
+.bar:nth-child(5n)   .chord { transform: rotate(-.6deg); font-size: 29px; }
+
+.bar .no {
+  position: absolute; top: 4px; left: 7px;
+  font-family: var(--hand-thin); font-size: 15px; color: var(--ink-faint);
+}
+.bar.on { background: var(--paper-lo); }
+.bar.on .chord { color: var(--stamp); }
+
+/* 판정. 앱의 박자 판정을 여기서 그대로 해 본다. */
+.hit {
+  position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%);
+  font-family: var(--hand); font-size: 19px; font-weight: 700;
+  opacity: 0; pointer-events: none;
+}
+.hit.show { animation: pop .7s ease-out; }
+@keyframes pop {
+  0%   { opacity: 0; transform: translate(-50%, 6px) scale(.8); }
+  22%  { opacity: 1; transform: translate(-50%, -2px) scale(1.12); }
+  100% { opacity: 0; transform: translate(-50%, -14px) scale(1); }
+}
+.hit.perfect { color: var(--verdigris); }
+.hit.good    { color: var(--ink-soft); }
+.hit.miss    { color: var(--stamp); }
+
+.strip-foot {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 12px 16px; border-top: 1px solid var(--rule);
+  background: var(--paper-lo);
+}
+.btn {
+  font-family: var(--body); font-size: 14px; font-weight: 500;
+  padding: 7px 16px; cursor: pointer;
+  background: var(--paper-hi); color: var(--ink);
+  border: 1px solid var(--rule); border-radius: 2px;
+}
+.btn:hover { border-color: var(--ink-faint); }
+.btn.go { background: var(--stamp); color: var(--paper-hi); border-color: var(--stamp); }
+.score {
+  font-family: var(--hand-thin); font-size: 20px; color: var(--ink-soft);
+  flex: 1; min-width: 0; text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.score b { color: var(--verdigris); font-weight: 400; }
+.tip { font-family: var(--hand-thin); font-size: 19px; color: var(--ink-faint);
+       margin: 10px 2px 0; }
+
+/* ── 본문 ─────────────────────────────────────────────────────────── */
+section { padding: 60px 0; border-top: 1px solid var(--rule); margin-top: 60px; }
+section > h2 { font-size: clamp(30px, 5vw, 40px); }
+section > p { color: var(--ink-soft); max-width: 62ch; }
+section > h2 + p { margin-top: 14px; }
+
+.why { font-size: 18px; }
+.why b { color: var(--ink); font-weight: 500; }
+
+.list { display: grid; gap: 2px; margin: 30px 0 0; padding: 0; list-style: none;
+        border: 1px solid var(--rule); background: var(--rule); border-radius: 3px;
+        overflow: hidden; }
+.list li { background: var(--paper-hi); padding: 18px 20px; }
+.list h3 { font-size: 23px; }
+.list p { margin: 4px 0 0; color: var(--ink-soft); font-size: 15px; max-width: 58ch; }
+.list .k { font-family: var(--hand-thin); font-size: 18px; color: var(--stamp);
+           margin-left: 8px; }
+
+/* 두 벌 */
+table { width: 100%; border-collapse: collapse; margin-top: 26px; font-size: 15px; }
+th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--rule); }
+th { font-family: var(--hand); font-size: 21px; font-weight: 700; }
+td:first-child { color: var(--ink-soft); }
+.yes { color: var(--verdigris); }
+.no  { color: var(--ink-faint); }
+.tbl-scroll { overflow-x: auto; }
+
+/* 받기 */
+.get { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 28px; align-items: center; }
+.dl {
+  font-family: var(--hand); font-size: 26px; font-weight: 700;
+  text-decoration: none; padding: 12px 30px; border-radius: 3px;
+  background: var(--stamp); color: var(--paper-hi);
+  border: 1px solid var(--stamp);
+}
+.dl:hover { filter: brightness(1.07); }
+.dl.alt { background: transparent; color: var(--stamp); }
+.need { font-family: var(--hand-thin); font-size: 19px; color: var(--ink-faint); }
+
+.fine { font-size: 14px; color: var(--ink-soft); }
+.fine code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+             font-size: 13px; background: var(--paper-lo); padding: 1px 5px;
+             border-radius: 2px; }
+
+footer { padding: 44px 0 70px; border-top: 1px solid var(--rule); margin-top: 60px;
+         font-family: var(--hand-thin); font-size: 19px; color: var(--ink-faint); }
+footer a { color: var(--ink-soft); }
+
+@media (max-width: 620px) {
+  .bars { grid-template-columns: repeat(2, 1fr); }
+  .bar:nth-child(4n) { border-right: 1px solid var(--rule); }
+  .bar:nth-child(2n) { border-right: 0; }
+  header { padding-top: 54px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hit.show { animation-duration: .01ms; }
+}
+</style>
+
+<div class="wrap">
+
+<header>
+  <p class="eyebrow">기타 · 피아노 연습</p>
+  <h1>유튜브 링크를<br>코드 악보로</h1>
+  <p class="lede">치고 싶은 곡의 <b>주소를 붙여 넣으면</b> 코드가 마디마다
+     적힌 악보가 나옵니다. 반주에서 <b>기타만 빼고</b> 그 자리를 직접 치세요.</p>
+</header>
+
+<!-- 첫 화면에서 "이게 뭐지" 가 끝나야 한다. 설명하는 대신 눈앞에서
+     한 번 시킨다: 주소 한 줄이 악보가 되는 그 장면. -->
+<div class="demo" id="demo">
+  <div class="demo-step" id="s1">
+    <label class="demo-lab" for="fake">① 곡 주소를 붙여 넣습니다</label>
+    <div class="demo-row">
+      <input id="fake" class="demo-in" readonly
+             value="https://youtu.be/..." aria-label="유튜브 주소">
+      <button class="btn go" id="paste" type="button">붙여 넣기</button>
+    </div>
+  </div>
+  <div class="demo-step" id="s2" hidden>
+    <span class="demo-lab">② 코드를 짚는 중</span>
+    <div class="meter"><i id="meterbar"></i></div>
+    <span class="demo-note" id="stage">소리를 받는 중…</span>
+  </div>
+</div>
+
+<!-- 이 악보는 진짜다. 앱이 실제로 뽑은 코드를 그대로 실었다. -->
+<div class="strip" id="strip" hidden>
+  <div class="strip-top">
+    <span class="strip-song">나는 주를 섬기는 것에 후회가 없습니다</span>
+    <span class="strip-key">A키 · 126</span>
+  </div>
+  <div class="bars" id="bars"></div>
+  <div class="strip-foot">
+    <button class="btn go" id="play" type="button">▶ 쳐 보기</button>
+    <button class="btn" id="reset" type="button">처음부터</button>
+    <span class="score" id="score">스페이스바나 화면을 마디에 맞춰 두드리세요</span>
+  </div>
+</div>
+<p class="tip">앱에서는 이 악보가 원곡에 맞춰 흐르고, 반주는 파트별로 꺼집니다.</p>
+
+<section>
+  <h2>왜 만들었나</h2>
+  <p class="why">유튜브에 반주는 널렸는데 <b>코드가 없습니다.</b>
+     악보 사이트에는 코드가 있는데 <b>그 곡이 없습니다.</b>
+     둘을 맞춰 놓고 치려면 창을 두 개 띄우고, 한 손으로 되감고,
+     틀린 마디를 다시 찾느라 연습이 아니라 조작을 합니다.</p>
+  <p class="why" style="margin-top:14px">ChordStrip은 링크를 받아
+     <b>코드를 짚고, 마디로 자르고, 반주를 파트별로 가릅니다.</b>
+     드럼만 남기고 칠 수도, 기타만 빼고 그 자리에 들어갈 수도 있습니다.</p>
+</section>
+
+<section>
+  <h2>하는 일</h2>
+  <ul class="list">
+    <li>
+      <h3>코드 악보<span class="k">링크 넣으면 끝</span></h3>
+      <p>마디마다 코드를 얹습니다. 확실하지 않은 코드는 작게 그려
+         — 기계가 헷갈린 자리를 눈으로 알 수 있습니다.</p>
+    </li>
+    <li>
+      <h3>파트 나누기<span class="k">첫 소리까지 3초</span></h3>
+      <p>보컬·드럼·베이스·나머지로 가릅니다. 곡 전체를 기다리지 않습니다
+         — 앞부분부터 내주고 치는 동안 뒤를 마저 갑니다.</p>
+    </li>
+    <li>
+      <h3>박자 판정<span class="k">퍼펙트 · 굿 · 미스</span></h3>
+      <p>마디에 맞춰 쳤는지 그 자리에서 알려줍니다. 위에서 해 보신
+         그것이 앱에 그대로 있습니다.</p>
+    </li>
+    <li>
+      <h3>합주방<span class="k">같은 마디를 같이</span></h3>
+      <p>여럿이 같은 악보를 같은 자리에서 봅니다. 소리는 방에 있고,
+         악보는 각자 화면에 있습니다.</p>
+    </li>
+    <li>
+      <h3>내 파일도<span class="k">유튜브 아니어도</span></h3>
+      <p>가지고 있는 음원을 끌어다 놓으면 유튜브 곡과 똑같이
+         코드를 짚고 파트를 가릅니다.</p>
+    </li>
+  </ul>
+</section>
+
+<section>
+  <h2>두 벌이 있습니다</h2>
+  <p>하는 일은 같습니다. <b>인터넷에서 곡을 들여오는 길</b>만 다릅니다.</p>
+  <div class="tbl-scroll">
+    <table>
+      <thead>
+        <tr><th></th><th>직접 받기</th><th>앱스토어</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>코드 악보</td><td class="yes">됩니다</td><td class="yes">됩니다</td></tr>
+        <tr><td>파트 나누기</td><td class="yes">됩니다</td><td class="yes">됩니다</td></tr>
+        <tr><td>박자 판정 · 합주방</td><td class="yes">됩니다</td><td class="yes">됩니다</td></tr>
+        <tr><td>내 파일 불러오기</td><td class="yes">됩니다</td><td class="yes">됩니다</td></tr>
+        <tr><td>유튜브 링크로 곡 들여오기</td><td class="yes">됩니다</td><td class="no">없습니다</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="fine" style="margin-top:18px">앱스토어 벌에 유튜브가 없는 것은
+     기능을 아껴서가 아니라 스토어 심사가 허락하지 않기 때문입니다.
+     그쪽에서는 가지고 계신 음원을 끌어다 쓰시면 됩니다.</p>
+</section>
+
+<section>
+  <h2>받기</h2>
+  <div class="get">
+    <a class="dl" href="#" id="dl-direct">직접 받기 (dmg)</a>
+    <a class="dl alt" href="#" id="dl-store">앱스토어</a>
+  </div>
+  <p class="need">맥 · 애플 실리콘 · macOS 13 이상</p>
+</section>
+
+<section>
+  <h2>내 것은 내 기계에</h2>
+  <p>곡도 코드도 <b>이 기계 안에서</b> 만들어지고 이 기계에 남습니다.
+     이름도 메일도 받지 않습니다.</p>
+  <p class="fine" style="margin-top:16px">
+     다만 <b>코드 악보 데이터만</b> 함께 씁니다. 곡 하나에 11KB 남짓한
+     코드·마디·조 정보입니다. 누군가 이미 짚어 둔 곡을 열면 분석을 기다리지
+     않고 바로 뜨고, 처음 짚은 곡은 다음 사람을 위해 남습니다.
+     <b>소리는 오가지 않습니다</b> — 음원도, 파트로 가른 소리도
+     이 기계를 떠나지 않습니다. 누가 보냈는지도 남기지 않습니다.
+     함께 쓰기를 끄시려면 설정에서 끄면 됩니다.</p>
+</section>
+
+<section>
+  <h2>어깨를 빌린 것들</h2>
+  <p class="fine">
+    <a href="https://ffmpeg.org">FFmpeg</a> (LGPL 2.1+, GPL 부품 없이 지음) ·
+    <a href="https://github.com/adefossez/demucs">Demucs</a> (MIT, Meta) ·
+    <a href="https://github.com/yt-dlp/yt-dlp">yt-dlp</a> (Unlicense) ·
+    <a href="https://sonobus.net">SonoBus</a> (GPLv3, 따로 설치) ·
+    글씨는 <a href="https://fonts.google.com/specimen/Gaegu">개구</a>와
+    <a href="https://fonts.google.com/specimen/Nanum+Pen+Script">나눔펜</a>.
+    FFmpeg 소스는 <code>dist/build/ffmpeg</code> 설정 그대로 받아 지을 수 있습니다.
+  </p>
+</section>
+
+<footer>
+  ChordStrip · 문의는 <a href="mailto:avabag01@gmail.com">avabag01@gmail.com</a>
+</footer>
+
+</div>
+
+<script>
+/* 위의 악보는 앱이 실제로 뽑은 코드다. 지어낸 것을 얹으면 첫 화면부터
+   거짓말이 되고, 받아서 열었을 때 다른 것을 보게 된다. */
+const BARS = [
+  {c:"E",d:1.9},{c:"D",d:1.96},{c:"A/C#",d:1.9},{c:"Bm7",d:1.98},
+  {c:"E7/B",d:1.9},{c:"A",d:1.96},{c:"E/B",d:1.9},{c:"F#m7",d:1.96},
+  {c:"E",d:1.94},{c:"D",d:1.94},{c:"A",d:1.92},{c:"Bm7",d:1.94},
+  {c:"A",d:1.92},{c:"D/F#",d:1.96},{c:"A",d:1.94},{c:"E/G#",d:1.9},
+];
+
+/* 앱의 판정 문턱과 같은 값이다. */
+const WIN = { perfect: 0.045, good: 0.09, ok: 0.15 };
+
+/* ① 주소 → ② 짚는 중 → ③ 악보. 진짜 앱이 하는 걸음 그대로다 --
+   없는 걸음을 지어내면 받아 열었을 때 다른 것을 보게 된다. */
+const REAL = "https://youtu.be/dQw4w9WgXcQ";
+const STAGES = ["소리를 받는 중…", "박자를 세는 중…", "코드를 짚는 중…", "마디로 자르는 중…"];
+
+const demo = document.getElementById("demo");
+const strip = document.getElementById("strip");
+
+document.getElementById("paste").onclick = function () {
+  this.disabled = true;
+  const inp = document.getElementById("fake");
+  let i = 0;
+  inp.value = "";
+  // 사람이 붙여 넣은 것처럼 한 번에 들어간다.
+  inp.value = REAL;
+  setTimeout(() => {
+    document.getElementById("s1").hidden = true;
+    document.getElementById("s2").hidden = false;
+    const bar = document.getElementById("meterbar");
+    const stage = document.getElementById("stage");
+    let step = 0;
+    const go = () => {
+      if (step >= STAGES.length) {
+        demo.hidden = true;
+        strip.hidden = false;
+        strip.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        return;
+      }
+      stage.textContent = STAGES[step];
+      bar.style.width = Math.round(((step + 1) / STAGES.length) * 100) + "%";
+      step++;
+      setTimeout(go, 620);
+    };
+    go();
+  }, 380);
+};
+
+const box = document.getElementById("bars");
+const btn = document.getElementById("play");
+const say = document.getElementById("score");
+
+const starts = [];
+let t = 0;
+BARS.forEach((b, i) => {
+  starts.push(t); t += b.d;
+  const el = document.createElement("div");
+  el.className = "bar";
+  el.innerHTML = `<span class="no">${i + 1}</span>` +
+                 `<span class="chord">${b.c}</span>` +
+                 `<span class="hit"></span>`;
+  box.appendChild(el);
+});
+const TOTAL = t;
+const cells = [...box.children];
+
+let ctx = null, t0 = 0, raf = 0, at = -1;
+let hits = { perfect: 0, good: 0, miss: 0 }, judged = new Set();
+
+function now() { return ctx ? ctx.currentTime - t0 : 0; }
+
+/* 딸깍 소리. 파일을 받아 오지 않고 그 자리에서 만든다 -- 이 페이지는
+   바깥으로 아무것도 부르지 않는다. */
+function click(strong) {
+  if (!ctx) return;
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.frequency.value = strong ? 1300 : 880;
+  g.gain.setValueAtTime(strong ? .16 : .07, ctx.currentTime);
+  g.gain.exponentialRampToValueAtTime(.0001, ctx.currentTime + .06);
+  o.connect(g).connect(ctx.destination);
+  o.start(); o.stop(ctx.currentTime + .07);
+}
+
+function show(i, kind, word) {
+  const h = cells[i]?.querySelector(".hit");
+  if (!h) return;
+  h.textContent = word;
+  h.className = "hit " + kind;
+  void h.offsetWidth;                 // 애니메이션을 다시 트는 흔한 수
+  h.classList.add("show");
+}
+
+function tick() {
+  const s = now();
+  if (s >= TOTAL) { stop(true); return; }
+  let i = 0;
+  while (i + 1 < starts.length && starts[i + 1] <= s) i++;
+  if (i !== at) {
+    cells[at]?.classList.remove("on");
+    cells[i].classList.add("on");
+    at = i;
+    click(i % 4 === 0);
+  }
+  raf = requestAnimationFrame(tick);
+}
+
+function tap() {
+  if (!ctx || !raf) return;
+  const s = now();
+  // 가장 가까운 마디 머리를 찾는다. 지난 것과 올 것 둘 다 본다 --
+  // 조금 이른 것과 조금 늦은 것은 같은 정도로 맞은 것이다.
+  let best = 0, gap = Infinity;
+  starts.forEach((st, i) => {
+    const g = Math.abs(s - st);
+    if (g < gap) { gap = g; best = i; }
+  });
+  if (judged.has(best)) return;
+  judged.add(best);
+  if (gap <= WIN.perfect)      { hits.perfect++; show(best, "perfect", "퍼펙트"); }
+  else if (gap <= WIN.good)    { hits.good++;    show(best, "good", "굿"); }
+  else if (gap <= WIN.ok)      { hits.good++;    show(best, "good", "오케이"); }
+  else                         { hits.miss++;    show(best, "miss", "미스"); }
+  tally();
+}
+
+function tally() {
+  const n = hits.perfect + hits.good + hits.miss;
+  if (!n) { say.textContent = "스페이스바나 화면을 마디에 맞춰 두드리세요"; return; }
+  say.innerHTML = `퍼펙트 <b>${hits.perfect}</b> · 굿 ${hits.good} · 미스 ${hits.miss}`;
+}
+
+function stop(done) {
+  cancelAnimationFrame(raf); raf = 0;
+  cells[at]?.classList.remove("on"); at = -1;
+  btn.textContent = "▶ 쳐 보기";
+  if (done) {
+    const n = hits.perfect + hits.good + hits.miss;
+    const pct = n ? Math.round((hits.perfect * 100 + hits.good * 60) / (BARS.length * 100) * 100) : 0;
+    say.innerHTML = n
+      ? `${pct}점 · 퍼펙트 <b>${hits.perfect}</b> · 굿 ${hits.good} · 미스 ${hits.miss}`
+      : "한 번 두드려 보세요";
+  }
+}
+
+function start() {
+  if (!ctx) {
+    try { ctx = new (window.AudioContext || window.webkitAudioContext)(); }
+    catch { ctx = null; }
+  }
+  ctx?.resume?.();
+  hits = { perfect: 0, good: 0, miss: 0 };
+  judged = new Set();
+  cells.forEach((c) => c.querySelector(".hit").className = "hit");
+  tally();
+  t0 = ctx ? ctx.currentTime : 0;
+  at = -1;
+  btn.textContent = "■ 멈춤";
+  raf = requestAnimationFrame(tick);
+}
+
+btn.onclick = () => (raf ? stop(false) : start());
+document.getElementById("reset").onclick = () => { stop(false); tally(); };
+
+addEventListener("keydown", (e) => {
+  if (e.code !== "Space") return;
+  e.preventDefault();
+  raf ? tap() : start();
+});
+box.addEventListener("pointerdown", (e) => { e.preventDefault(); raf ? tap() : start(); });
+</script>
